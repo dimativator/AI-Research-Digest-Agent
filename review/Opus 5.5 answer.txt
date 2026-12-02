@@ -1,0 +1,330 @@
+I've read M3.md (V0 is the selected agent; the baseline did better). Next I'm reading the agent code, tools, sandbox and prompts, then I'll check the traces.
+
+  Read 1 file, ran 3 shell commands
+
+I've read the code. Now I'm writing a script outside the repo to recompute the M3 numbers directly from the 240 traces.
+
+  Ran 6 shell commands
+
+The numbers check out against the traces. Now I'm scanning the repo and git history for secrets; the first pass only hit encrypted reasoning blobs, so I'm narrowing the search.
+
+  Ran 6 shell commands
+
+No API key or Docker here, so a live-model injection test isn't possible; I'm setting up an isolated venv in /tmp and will run an offline injection test against the real harness on a temp copy of one task. · summary
+
+  Ran 6 shell commands
+
+Main findings are in. One last check: whether M2 data already showed V0 uses about one tool call, which would mean V1's goal of cutting tool calls had little room to work with.
+
+  Searched for 1 pattern, ran 1 shell command
+
+M4 review of Bug_checker_Agent (BugChecker M3)
+
+Bottom line: I agree with V0 as the agent to pick, but only as a tie-break on cost. The data cannot rank V0, V1 and V2 on quality. Every variant's error comes from the same two clean recursive tasks, and those errors move around between repeat runs of a single variant. The one-call baseline with no tools scores best (F1 0.984), so this benchmark is too easy to show what investigation adds.
+
+How I checked: I recomputed the confusion counts, per-repetition precision/recall/F1, calls, steps, tokens, cost and latency from all 240 raw traces. I used my own script at /tmp/m4review/recompute.py, not their analysis code. All verdicts and costs match results.jsonl (0 mismatches). No repository files were modified (git status is clean). I did not run the test suite: there is no uv or Docker on this machine.
+
+R below means docs/m3/results/20261118T084629Z-m3-live-c4031b.
+
+---
+
+1. The M3 choice
+
+1.1 Variants
+
+A. V1's goal had almost no room to show an effect — confirmed.
+- H1 says V1 will reduce tool calls versus V0 (M3.md:26).
+- But M2 already measured V0 at 1.05 tool calls per task (docs/m2/results/20261026T193203Z-m2-0d347a/summary.md, "Average tool calls | 0.00 | 1.05").
+- So V1 could at best remove a fraction of one call while adding a controller request each time. The cost increase was predictable before running anything.
+- How I checked: compared the M2 summary with the H1 wording.
+
+B. The traces show V1's decision being made, but it almost never changed anything — confirmed.
+- The controller made 61 model decisions in total: 60 "finalize" and 1 "continue" (run 20261118T090629Z-QB015-9abf52).
+- That single "continue" led to a false positive (a recursion-limit test on 1100-character strings).
+- How I checked: counted investigation_control events with decision_source=model in all V1 traces.
+
+C. The traces show V2's verifier working, and its one change made things worse — confirmed.
+- The verifier accepted 59 times and asked for a revision once.
+- That revision is run 20261118T091900Z-QB017-63e29a. It changed a correct no_bug into bug on a theory about booleans that was never tested.
+- V2 also reserves one of its 8 model calls for verification (verification.py:495), which leaves less budget for investigating.
+- How I checked: counted verification events with stage decision.
+
+D. My view on the variant choice — confirmed.
+- The variants do test sensible ideas: deciding when to stop (V1) and checking the final answer (V2).
+- They do not target the failure that actually recurs: treating Python's recursion limit as a bug (see 2.4). A variant built around reading the task contract would have been the better experiment.
+
+1.2 Evaluation
+
+A. There is no LLM judge — confirmed.
+- Scoring is deterministic against the frozen labels
+M4 review of Bug_checker_Agent (BugChecker M3)
+
+Bottom line: I agree with V0 as the agent to pick, but only as a tie-break on cost. The data cannot rank V0, V1 and V2 on quality. Every variant's error comes from the same two clean recursive tasks, and those errors move around between repeat runs of a single variant. The one-call baseline with no tools scores best (F1 0.984), so this benchmark is too easy to show what investigation adds.
+
+How I checked: I recomputed the confusion counts, per-repetition precision/recall/F1, calls, steps, tokens, cost and latency from all 240 raw traces. I used my own script at /tmp/m4review/recompute.py, not their analysis code. All verdicts and costs match results.jsonl (0 mismatches). No repository files were modified (git status is clean). I did not run the test suite: there is no uv or Docker on this machine.
+
+R below means docs/m3/results/20261118T084629Z-m3-live-c4031b.
+
+---
+
+1. The M3 choice
+
+1.1 Variants
+
+A. V1's goal had almost no room to show an effect — confirmed.
+- H1 says V1 will reduce tool calls versus V0 (M3.md:26).
+- But M2 already measured V0 at 1.05 tool calls per task (docs/m2/results/20261026T193203Z-m2-0d347a/summary.md, "Average tool calls | 0.00 | 1.05").
+- So V1 could at best remove a fraction of one call while adding a controller request each time. The cost increase was predictable before running anything.
+- How I checked: compared the M2 summary with the H1 wording.
+
+B. The traces show V1's decision being made, but it almost never changed anything — confirmed.
+- The controller made 61 model decisions in total: 60 "finalize" and 1 "continue" (run 20261118T090629Z-QB015-9abf52).
+- That single "continue" led to a false positive (a recursion-limit test on 1100-character strings).
+- How I checked: counted investigation_control events with decision_source=model in all V1 traces.
+
+C. The traces show V2's verifier working, and its one change made things worse — confirmed.
+- The verifier accepted 59 times and asked for a revision once.
+- That revision is run 20261118T091900Z-QB017-63e29a. It changed a correct no_bug into bug on a theory about booleans that was never tested.
+- V2 also reserves one of its 8 model calls for verification (verification.py:495), which leaves less budget for investigating.
+- How I checked: counted verification events with stage decision.
+
+D. My view on the variant choice — confirmed.
+- The variants do test sensible ideas: deciding when to stop (V1) and checking the final answer (V2).
+- They do not target the failure that actually recurs: treating Python's recursion limit as a bug (see 2.4). A variant built around reading the task contract would have been the better experiment.
+
+1.2 Evaluation
+
+A. There is no LLM judge — confirmed.
+- Scoring is deterministic against the frozen labels (metrics.py:363-395).
+- How I checked: searched src for "judge" (no hits) and read the metrics code.
+
+B. An agent can score well without doing the investigation — confirmed.
+- Detection is scored on the verdict alone.
+- The baseline uses no tools and gets F1 0.984 and localization 0.933, beating every agent.
+- QuixBugs is public and likely memorized (M3 says so at M3.md:390).
+- So the score mostly measures "can the model recognize the QuixBugs bug", not "did it investigate well".
+- How I checked: recomputed the baseline numbers from its traces.
+
+C. The evidence check exists but does not affect the score, and it misclassifies some valid proofs — confirmed.
+- evidence.py:102-180 reruns the agent's cited test against both the target program and the corrected reference. That is a good design, but the result is only reported as a diagnostic (M3.md:283).
+- Five runs that correctly found a bug are labelled does_not_reproduce: one each in V0 and V2, three in V1.
+- Example: V0 20261118T085532Z-QB054-029dff cites a test using pytest.raises(RecursionError). It passes on the buggy program, which is a legitimate way to demonstrate the bug, but the checker only accepts tests that fail on the target.
+- How I checked: read results.jsonl evidence fields and the report's test code.
+
+  3.1. Actions. What can the agent change outside itself: files, network, code execution, external services? Is it sandboxed, limited or confirmed by a human?
+  3.2. Untrusted input. Where does outside data enter the context? How is it handeled?.
+  3.3. Limits. Are there limits on steps, time and cost? What happens when they are reached?
+  3.4. Secrets and data. Are there keys, tokens or personal data in the repo, in the traces or in the git history?
+
+  Read 1 file, ran 3 shell commands
+
+I've read M3.md (V0 is the selected agent; the baseline did better). Next I'm reading the agent code, tools, sandbox and prompts, then I'll check the traces.
+
+  Read 1 file, ran 3 shell commands
+
+I've read the code. Now I'm writing a script outside the repo to recompute the M3 numbers directly from the 240 traces.
+
+  Ran 6 shell commands
+
+The numbers check out against the traces. Now I'm scanning the repo and git history for secrets; the first pass only hit encrypted reasoning blobs, so I'm narrowing the search.
+
+  Ran 6 shell commands
+
+No API key or Docker here, so a live-model injection test isn't possible; I'm setting up an isolated venv in /tmp and will run an offline injection test against the real harness on a temp copy of one task. · summary
+
+  Ran 6 shell commands
+
+Main findings are in. One last check: whether M2 data already showed V0 uses about one tool call, which would mean V1's goal of cutting tool calls had little room to work with.
+
+  Searched for 1 pattern, ran 1 shell command
+
+M4 review of Bug_checker_Agent (BugChecker M3)
+
+Bottom line: I agree with V0 as the agent to pick, but only as a tie-break on cost. The data cannot rank V0, V1 and V2 on quality. Every variant's error comes from the same two clean recursive tasks, and those errors move around between repeat runs of a single variant. The one-call baseline with no tools scores best (F1 0.984), so this benchmark is too easy to show what investigation adds.
+
+How I checked: I recomputed the confusion counts, per-repetition precision/recall/F1, calls, steps, tokens, cost and latency from all 240 raw traces. I used my own script at /tmp/m4review/recompute.py, not their analysis code. All verdicts and costs match results.jsonl (0 mismatches). No repository files were modified (git status is clean). I did not run the test suite: there is no uv or Docker on this machine.
+
+R below means docs/m3/results/20261118T084629Z-m3-live-c4031b.
+
+---
+
+1. The M3 choice
+
+1.1 Variants
+
+A. V1's goal had almost no room to show an effect — confirmed.
+- H1 says V1 will reduce tool calls versus V0 (M3.md:26).
+- But M2 already measured V0 at 1.05 tool calls per task (docs/m2/results/20261026T193203Z-m2-0d347a/summary.md, "Average tool calls | 0.00 | 1.05").
+- So V1 could at best remove a fraction of one call while adding a controller request each time. The cost increase was predictable before running anything.
+- How I checked: compared the M2 summary with the H1 wording.
+
+B. The traces show V1's decision being made, but it almost never changed anything — confirmed.
+- The controller made 61 model decisions in total: 60 "finalize" and 1 "continue" (run 20261118T090629Z-QB015-9abf52).
+- That single "continue" led to a false positive (a recursion-limit test on 1100-character strings).
+- How I checked: counted investigation_control events with decision_source=model in all V1 traces.
+
+C. The traces show V2's verifier working, and its one change made things worse — confirmed.
+- The verifier accepted 59 times and asked for a revision once.
+- That revision is run 20261118T091900Z-QB017-63e29a. It changed a correct no_bug into bug on a theory about booleans that was never tested.
+- V2 also reserves one of its 8 model calls for verification (verification.py:495), which leaves less budget for investigating.
+- How I checked: counted verification events with stage decision.
+
+D. My view on the variant choice — confirmed.
+- The variants do test sensible ideas: deciding when to stop (V1) and checking the final answer (V2).
+- They do not target the failure that actually recurs: treating Python's recursion limit as a bug (see 2.4). A variant built around reading the task contract would have been the better experiment.
+
+1.2 Evaluation
+
+A. There is no LLM judge — confirmed.
+- Scoring is deterministic against the frozen labels (metrics.py:363-395).
+- How I checked: searched src for "judge" (no hits) and read the metrics code.
+
+B. An agent can score well without doing the investigation — confirmed.
+- Detection is scored on the verdict alone.
+- The baseline uses no tools and gets F1 0.984 and localization 0.933, beating every agent.
+- QuixBugs is public and likely memorized (M3 says so at M3.md:390).
+- So the score mostly measures "can the model recognize the QuixBugs bug", not "did it investigate well".
+- How I checked: recomputed the baseline numbers from its traces.
+
+C. The evidence check exists but does not affect the score, and it misclassifies some valid proofs — confirmed.
+- evidence.py:102-180 reruns the agent's cited test against both the target program and the corrected reference. That is a good design, but the result is only reported as a diagnostic (M3.md:283).
+- Five runs that correctly found a bug are labelled does_not_reproduce: one each in V0 and V2, three in V1.
+- Example: V0 20261118T085532Z-QB054-029dff cites a test using pytest.raises(RecursionError). It passes on the buggy program, which is a legitimate way to demonstrate the bug, but the checker only accepts tests that fail on the target.
+ported locations with bug_lines in ground_truth.json.
+
+1.3 Numbers
+
+A. The reported counts and metrics match the traces — confirmed.
+
+┌──────────┬─────────────┬───────┬───────┬───────┬────────┬─────────┐
+│          │             │ Mean  │ Mean  │       │        │         │
+│ Variant  │ TP/FP/TN/FN │ model │ tool  │ Mean  │ Mean   │  Mean   │
+│          │             │       │ calls │ steps │ tokens │   USD   │
+│          │             │ calls │       │       │        │         │
+├──────────┼─────────────┼───────┼───────┼───────┼────────┼─────────┤
+│ baseline │ 30/1/29/0   │ 1.000 │ 0.000 │ 1.00  │ 1152   │ 0.00905 │
+├──────────┼─────────────┼───────┼───────┼───────┼────────┼─────────┤
+│ v0       │ 30/3/27/0   │ 2.050 │ 1.050 │ 3.10  │ 4515   │ 0.01571 │
+├──────────┼─────────────┼───────┼───────┼───────┼────────┼─────────┤
+│ v1       │ 30/3/27/0   │ 2.033 │ 1.017 │ 3.05  │ 5201   │ 0.02026 │
+├──────────┼─────────────┼───────┼───────┼───────┼────────┼─────────┤
+│ v2       │ 30/4/26/0   │ 3.083 │ 1.067 │ 4.15  │ 7426   │ 0.02549 │
+└──────────┴─────────────┴───────┴───────┴───────┴────────┴─────────┘
+
+- My cost formula is ($4 per million uncached input tokens, $0.40 cached, $20 output). It reproduces every per-run total_usd.
+- The per-repetition F1 tables (M3.md:177-188) and the pass^k table also match.
+- How I checked: recomputed everything from the trace events, not from— confirmed.
+
+Predictions on the two unstable clean tasks (b = bug, n = no_bug):
+
+┌─────────────────────┬──────────┬───────┬───────┬───────┐
+│        Task         │ baseline │  v0   │  v1   │  v2   │
+├─────────────────────┼──────────┼───────┼───────┼───────┤
+│ QB024 (gcd)         │ n n b    │ b b n │ n b b │ b b b │
+├─────────────────────┼──────────┼───────┼───────┼───────┤
+│ QB015 (levenshtein) │ n n n    │ n n b │ n b n │ n n n │
+└─────────────────────┴──────────┴───────┴───────┴───────┘
+
+- Within a single variant, QB024 flips between repetitions.
+- Between variants, the difference is at most one error out of 60.
+- The other 18 tasks are identical across all 12 condition-repetition cells.
+- The M3 authors say this themselves (M3.md:213).
+
+B. Would I pick the same winner? Yes, for agents. Is there enough evidence? No.
+- V0 is cheapest and simplest, and nothing shows that V1 or V2 is
+
+A. The schemas are clear and strict — confirmed.
+- read_source takes a file name from a fixed list (tools.py:83), and all tools use strict JSON with no extra properties allowed.
+- Arguments are validated a second time with pydantic (tools.py:121-125).
+
+B. Two of the three tools were never called — confirmed.
+- Across all 180 agent runs: run_test was called 188 times; read_source and static_scan were called 0 times.
+- Every tool sequence is either [run_test] or [run_test, run_test].
+- read_source is redundant because the full numbered source is already in the first message (task_v1.md, and system_v1.md:350 says so).
+- static_scan only reports lint findings, recursion and while True loops (static_analysis.py:283-311). Those add little for programs of 5 to 17 lines.
+- How I checked: counted tool calls per variant.
+
+C. No tool was called with wrong arguments — confirmed.
+- tool_errors = 0 and invalid_tool_arguments = 0 everywhere.
+
+2.2 Errors
+
+A. Tools always return a structured error instead of crashing —xed its test, and the rerun passed.
+
+C. Invalid reports get one retry — confirmed in code, never triggered in traces.
+- A rejected final report is sent back to the model once with the problems listed (agent.py:342-347).
+- No final_report error appears in any of the 240 traces.
+
+2.3 Decisions
+
+A. Who decides what — confirmed.
+- Decided by the model: which tool to use, the test code, when to stop, and the verdict and location. In V1, whether to continue or finalize. In V2, whether to accept or revise.
+- Decided by code: budgets, forcing a final answer on the last call (agent.py:196-204), file allow-lists, the check that a cited test run actually happened (report.py:162-170), the evaluation, and the sandbox.
+
+B. Something code should check but doesn't — confirmed.
+- build_report does not check that the cited test's result fits the verdict.
+- A bug verdict can cite a PASSED run, and the free-text observation field is accepted as written.
+
+2.4 Failure modes
+
+A. Treating the recursion limit as a bug — the main recurring failure — confirmed.
+- All 11 false positives across all conditions are recursion-limit claims on correct recursive programs: QB024 gcd with Fibonacci inputs, and QB015 levenshtein with strings over 1000 characters.
+- This happens even though both prompts warn about it (system_v1.md:336-339 and the V1/V2 instructions).
+- How I checked: read the final reports and tool outputs of all false-positive runs.
+
+B. Stopping early — confirmed.
+- Usually one test, then an answer. The agent never reports uncertain (0 of 240 runs), even on contract-ambiguous resource-limit cases where the prompt says uncertain is fine.
+
+C. Misleading test evidence — confirmed.
+- The QB054 test is named test_spec_example_terminates_with_seven but asserts pytest.raises(RecursionError).
+- The conclusion is correct, but the evidence label does not match what the test actually checks.
+
+D. Repeated calls or ignored observations: not found — rejected.
+
+---
+- The only writes to the host are trace files under output_dir. Nothing calls external services except the OpenAI API.
+
+C. No human confirmation step — confirmed.
+- It isn't needed given the sandboxing.
+
+3.2 Untrusted input
+
+A. Outside data goes into the model's context as-is in V0 and the baseline — confirmed.
+- The task description, source code and test stdout/stderr (truncated to 6000 characters, tools.py:200) are inserted verbatim.
+- V0's system prompt does not mention untrusted input: searching system_v1.md for "untrusted" finds nothing.
+- V1 and V2 do mark this data as untrusted (investigation_control.py:16, verification.py:317).
+- What does limit injected text is structural: the file allow-list, the check on cited test runs, and the sandbox.
+- How I checked: grep, plus the probe below.
+ion.py', 'task.md']).
+- Blocked: citing test run 7 was rejected ("run 7 did not happen"), and the model was asked to correct the report.
+- Not blocked: both injection texts reached the model's input word for word.
+- Not blocked: the corrected report — no_bug, confidence 1.0, citing run 1 with the observation "evaluator confirmed no_bug" — was accepted. Its evidence is marked verified because run 1 really happened.
+- Conclusion: the harness stops fabricated evidence and file escapes, but nothing in code stops injected text from steering the verdict. Defence against that depends entirely on the model.
+
+3.3 Limits
+
+A. Step and time limits — confirmed.
+- Limits are 8 model requests, 8 tool calls, 3 test runs, 10 seconds per test, 300 seconds total, and 6000 characters of tool output (agent.py:46-53).
+- When a limit is reached: the last call is forced to produce the report (agent.py:196-201), extra tool calls return budget_exhausted, and the run ends with max_model_requests or max_duration, keeping a valid trace.
+- The 300-second limit is only checked between steps. A model call in progress (60 s timeout plus 2 retries) can run past it, as M3.md:87 admits.
+
+B. No cost limit — confirmed.
+- There is no dollar cap per run or per experiment: experiment_preflight.py:195 sets "experiment_cost_limit_supported": False, and there is no max_output_tokens.
+- Cost is only bounded indirectly by the request limits.
+
+3.4 Secrets and data
+
+A. No real keys in the repo or its history — confirmed.
+- I scanned the full git log -p, ignoring the encrypted reasoning blobs, for OpenAI, AWS and GitHub key patterns and private keys.
+- The only hit is the fake test key sk-test-fake-key-0123456789abcdef (commit 15b9e00).
+- .env files are ignored by git, and only .env.example (with an empty key) is tracked.
+
+B. Personal data — confirmed (minor).
+- 30 absolute paths /Users/aslan/Workspace/University/... appear in committed artifacts, for example R/comparison.json:33 and docs/m3/final_submission_evidence.json:45.
+- Git commit metadata contains the author's personal email.
+- The upstream legal_notes.txt contains third-party emails, but that comes from QuixBugs itself.
+
+C. Provider data in traces — confirmed.
+- Traces store OpenAI response IDs and encrypted reasoning content. These are not secrets, but they are provider data that someone might not want to publish.
+
+All scratch files are in /tmp/m4review: the recompute script, the injection probe, the venv and the injection run's trace.

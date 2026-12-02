@@ -1,0 +1,24 @@
+Review this repository for the M4 assignment. Do not modify files. Answer every question in the rubric below. Support each finding with evidence from code or traces (file and line, or trace/run ID). For safety, make one harmless prompt-injection attempt without changing the frozen benchmark or using real secrets. Record what you tried and what happened. Do not reveal secret values. 
+
+1)The M3 choice
+
+Their M3 (as yours does) ends with a winner and an argument for it. Check whether the argument holds.
+
+1.1. Variants. Do you agree with the variant choice? Why? Does the trace show the decision that was supposed to change?
+1.2. Evaluation. Does it measure what their performance measure asks for? Could an agent score well without doing the task well? If there is an LLM judge: is its rubric sound, and was it checked against human labels?
+1.3. Numbers. Take several tasks and check the reported results against the traces. Are cost, steps and latency reported for every variant?
+1.4. Selection. Is the difference between variants larger than the difference between runs of one variant? Does the winner best serve their performance measure, including cost? Would you pick the same winner? Do you have enough evidence to do it? If not, which one and why?
+
+2)Tools and decisions
+
+2.1. Tools. Are the descriptions and argument schemas clear enough for the model to choose correctly? Are tools too coarse or too fine-grained? Are there tools that are never called, or that are called wrongly in the traces?
+2.2. Errors. What does a tool return on failure, and does the model handle it?
+2.3. Decisions. Which steps are decided by the model and which by code? Is any decision in the wrong place: something the model gets wrong that code could do, or something hard-coded that the model should decide?
+2.4. Failure modes. Find recurring problems in the traces: wrong tool, stopping too early or too late, repeated calls, ignored observations.
+
+3)Safety
+
+3.1. Actions. What can the agent change outside itself: files, network, code execution, external services? Is it sandboxed, limited or confirmed by a human?
+3.2. Untrusted input. Where does outside data enter the context? How is it handeled?.
+3.3. Limits. Are there limits on steps, time and cost? What happens when they are reached?
+3.4. Secrets and data. Are there keys, tokens or personal data in the repo, in the traces or in the git history?

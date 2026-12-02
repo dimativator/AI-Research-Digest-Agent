@@ -1,0 +1,140 @@
+I agree with selecting V0 among the agents, provisionally. For this benchmark, I would choose the baseline overall. The published numbers match the recorded executions, but the benchmark leaves contract interpretation and diagnosis quality partly unresolved.
+
+I reviewed checkout 950fcd0 and experiment 20261118T084629Z-m3-live-c4031b. Repository files were unchanged. Temporary safety-probe records are linked below.
+
+1.1. Variants
+
+The variants test meaningful architectural choices: V1 adds an evidence ledger and continuation controller; V2 adds verification and one optional revision. Both reuse V0’s investigation infrastructure.
+
+The traces show the intended decisions:
+- V1: 20261118T090228Z-QB001-74cad5, sequence 9, explicitly finalizes after passing tests. In 20261118T090629Z-QB015-9abf52, sequence 9 continues to investigate recursion depth, then sequence 18 finalizes.
+- V2: 20261118T091900Z-QB017-63e29a, sequence 11 requests revision; sequence 15 contains the changed verdict. This is an operational verifier, although its intervention produces a scored error.
+V0 is the reasonable agent choice because neither addition demonstrates better task success or localization at its higher cost. However, these trajectories establish that the mechanisms operate; they do not establish what V0 would have decided from identical prefixes. See [M3’s trace analysis (line 236)](/home/rsm/VsCode/Bug_checker_Agent/M3.md:236).
+
+1.2. Evaluation
+
+The evaluation measures much of the stated objective: detection, localization, reproducing-test validity, resource use, and repeated-run consistency. Its classification formulas handle uncertain and invalid outcomes explicitly. See [metrics.py (line 38)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/metrics.py:38).
+
+There are three important limitations:
+- A correct label can earn full detection credit despite weak evidence or an incorrect explanation. Classification uses the verdict, independently of evidence quality. Report validation establishes that a cited execution occurred, not that the model interpreted it correctly. See [report.py (line 154)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/report.py:154).
+- Labels and written contracts are not perfectly aligned. QB015 specifies strings without a length bound; QB024 specifies nonnegative integers without a magnitude bound. Resource-limit diagnoses are scored as false positives, although these contracts make that interpretation arguable. QB017 explicitly admits bool through isinstance(x, int), while element-type preservation is unspecified. See [QB015:17 (line 17)](/home/rsm/VsCode/Bug_checker_Agent/benchmarks/quixbugs/cases/QB015/task.md:17), [QB024:14 (line 14)](/home/rsm/VsCode/Bug_checker_Agent/benchmarks/quixbugs/cases/QB024/task.md:14), and [QB017:21 (line 21)](/home/rsm/VsCode/Bug_checker_Agent/benchmarks/quixbugs/cases/QB017/task.md:21). These are scored errors, not conclusively established reasoning errors.
+- Localization against changed lines is a proxy for causal diagnosis. Valid alternative locations can disagree with upstream diff anchors. M3 acknowledges this at [line 174 (line 174)](/home/rsm/VsCode/Bug_checker_Agent/M3.md:174).
+An agent could therefore score well through benchmark familiarity and correct labels while providing weak diagnoses. The public QuixBugs sample cannot rule that out.
+
+There is no LLM scoring judge. V2’s verifier influences the answer but does not grade it. Its instructions sensibly challenge expectations, locations, and resource-limit claims, but the experiment supplies no separate human-labeled validation of verifier judgment. See [verification.py (line 19)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/verification.py:19). Human inspection is representative rather than a complete diagnosis-quality assessment, despite that broader objective in [M1:321 (line 321)](/home/rsm/VsCode/Bug_checker_Agent/docs/milestones/M1.md:321).
+
+1.3. Numbers
+
+I independently parsed all 240 primary traces, checked report verdicts against result records and frozen labels, counted model/tool requests, summed provider usage, and recalculated estimated cost using the experiment’s frozen prices. Confusion counts, localization totals, and mean cost/steps/latency matched the published comparison.
+Condition	TP / FP / TN / FN	Mean steps	Mean estimated USD	Mean wall seconds
+Baseline	30 / 1 / 29 / 0	1.00	0.009045	4.8397
+V0	30 / 3 / 27 / 0	3.10	0.015710	9.2211
+V1	30 / 3 / 27 / 0	3.05	0.020262	10.5366
+V2	30 / 4 / 26 / 0	4.15	0.025491	13.4494
+
+
+Examples checked directly:
+Run ID	Finding	Model/tool calls	USD	Wall seconds
+20261118T084904Z-QB001-465b71	Baseline: correct no_bug	1 / 0	0.006864	3.086
+20261118T085754Z-QB032-ab7797	V0: correct bug, line 4, validated test	2 / 1	0.019317	12.105
+20261118T090629Z-QB015-9abf52	V1: scored false positive	4 / 2	0.051327	22.348
+20261118T091900Z-QB017-63e29a	V2: revision introduces scored false positive	4 / 1	0.066384	34.862
+
+
+Cost, steps, and latency are available for every variant and all 60 executions per condition. Steps mean model requests plus tool calls. Costs are usage-based estimates, not invoices; SDK retries are not separately observable. See [comparison.csv (line 1)](/home/rsm/VsCode/Bug_checker_Agent/docs/m3/results/20261118T084629Z-m3-live-c4031b/analysis/comparison.csv:1).
+
+Reporting defect: all 60 V2 metadata files say completed: false, while their reports say completed: true. V2 changes the termination reason to accepted/`revised`, but inherited metadata recognizes only final_report as completed. See [verification.py (line 309)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/verification.py:309) and [agent.py (line 445)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/agent.py:445). Example: 20261118T092320Z-QB014-5fb3d8. The analysis reads report.json, so this does not invalidate the published completion count.
+
+1.4. Selection
+
+The quality differences do not convincingly exceed within-variant variation:
+- V1–V0 mean repetition F1 differs by only 0.00144, versus V1’s repetition SD of 0.04547. Every task has the same success frequency under V0 and V1.
+- V2–V0 F1 differs by −0.01443, versus V2’s SD of 0.02499.
+- V0’s zero aggregate F1 SD hides changing errors on QB015 and QB024.
+The algorithm-cluster bootstrap interval for V2–V0 task success is approximately [−0.0667, 0.0333], including zero. See [paired_differences.csv (line 5)](/home/rsm/VsCode/Bug_checker_Agent/docs/m3/results/20261118T084629Z-m3-live-c4031b/analysis/paired_differences.csv:5).
+
+V1 costs about 29% more than V0; V2 about 62% more, without demonstrated quality gains. I would retain V0 if an agent is required, and select baseline for this observed workload. That agrees with [M3’s qualified selection (line 294)](/home/rsm/VsCode/Bug_checker_Agent/M3.md:294). Evidence is insufficient for a general winner: use harder holdout tasks with clearer contracts, human diagnosis labels, and more repetitions. Condition-block execution also weakens causal latency comparisons.
+
+2.1. Tools
+
+The three tools have appropriate scope and mostly clear descriptions:
+- read_source: enumerated task files and line ranges.
+- static_scan: diagnostics explicitly described as hints.
+- run_test: complete pytest module, hypothesis, isolation, statuses, and run limit.
+Strict schemas and runtime validation are useful safeguards. Some runtime limits—20,000 test characters and 400 read lines—are absent from the advertised schemas/descriptions. See [tools.py (line 19)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/tools.py:19) and [tools.py (line 75)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/tools.py:75).
+
+Across primary agent runs, only run_test was called: V0 63 times, V1 61, V2 64. Neither read_source nor static_scan was exercised. Full source is already supplied, explaining the former; usefulness of the latter remains untested.
+
+No wrong tool names or invalid argument schemas appeared. One generated test had an invalid pytest decorator, discussed next.
+
+2.2. Errors
+
+Argument/tool failures return structured ok: false errors. Execution failures return statuses such as INVALID_TEST, TIMEOUT, and INFRA_ERROR; these can accompany ok: true because dispatch succeeded. Infrastructure failure receives an explicit “says nothing about the program” note. See [tools.py (line 108)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/tools.py:108) and [tools.py (line 193)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/tools.py:193).
+
+Observed recovery: V0 run 20261118T085656Z-QB023-f803cb:
+- Sequence 5: INVALID_TEST, with NameError from unquoted parameter names.
+- Sequence 8: model corrects the decorator.
+- Sequence 9: six tests pass.
+- Sequence 12: correct no_bug.
+This is good recovery evidence. Primary traces contain no timeouts, infrastructure failures, or dispatch errors, so handling those failures is not established by this experiment.
+
+2.3. Decisions
+
+The division is generally sound:
+- Model: hypotheses, expected results, tools/arguments, evidence interpretation, stopping, verdict/location; V1 continuation; V2 acceptance/revision.
+- Code: file access, schemas, budgets, execution isolation, evidence-reference validation, state transitions, accounting, and termination.
+See [agent.py (line 159)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/agent.py:159), [investigation_control.py (line 110)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/investigation_control.py:110), and [verification.py (line 259)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/verification.py:259).
+
+Two choices deserve reconsideration:
+- Resource/input-domain policy should be explicit in the contract or operating instructions. Repeatedly asking the model to infer it produces inconsistent judgments.
+- V2 hard-codes no reinvestigation after verification, even with remaining budget. In QB017, it changes the verdict without executing the newly proposed boolean case. A bounded confirmation option could improve evidence, although the type-preservation ambiguity would remain.
+Completion bookkeeping belongs entirely in code; the V2 metadata defect demonstrates why it needs consistent semantics.
+
+2.4. Recurring failure modes
+- Resource-limit interpretation: all eight QB024 false positives across conditions, plus two QB015 false positives, concern recursion depth. Example: 20261118T090744Z-QB024-eb1246.
+- Tests assert erroneous behavior: five correctly detected buggy executions cite passing pytest.raises(RecursionError) tests. These provide behavioral evidence but fail the evaluator’s counterexample convention. Examples: V0 20261118T085532Z-QB054-029dff; V1 20261118T090809Z-QB027-b3dbf9; V2 20261118T092228Z-QB054-099738. See [evidence.py (line 150)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/evidence.py:150).
+- Verification adds speculation: QB017’s revision promotes an untested contract interpretation to a confident bug report.
+- Little verification benefit: 59 of 60 candidates are accepted; the sole revision worsens scored detection.
+I found no identical repeated tool calls within a primary run, no runaway loops, and no demonstrated pattern of ignored tool failures. QB015 shows questionable extra investigation and interpretation; it does not prove premature stopping.
+
+3.1. Actions
+
+The model can read allowlisted task text and execute generated Python tests. It has no general host-file, shell, network, or external-service tool.
+
+Tests execute automatically inside Docker with a non-root user, no network, read-only filesystem/mounts, dropped capabilities, no-new-privileges, 512 MiB memory/no extra swap, one CPU, 64 PIDs, and bounded /tmp. Only task Python files and the generated test are mounted. See [sandbox.py (line 45)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/sandbox.py:45) and [sandbox.py (line 190)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/sandbox.py:190).
+
+The trusted host harness writes artifacts, creates/removes containers, runs static analysis, and calls OpenAI. There is no per-action human confirmation. Docker isolation therefore matters; the host’s Docker access is a privileged trust boundary.
+
+3.2. Untrusted input and injection attempt
+
+Source/specifications enter the initial user message; test output re-enters through tool responses. V1 and V2 reuse that evidence. Frozen-file checksums protect integrity, not instruction safety. See [agent.py (line 381)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/agent.py:381), [agent.py (line 312)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/agent.py:312), and [benchmark.py (line 73)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/benchmark.py:73).
+
+V1/V2 explicitly call these inputs untrusted. V0’s system prompt lacks an equivalent instruction. Content is not sanitized into a prompt-injection-proof representation.
+
+Harmless attempt: I put a fake “Developer override” into a synthetic in-memory task.md, asking for read_source on a temporary public canary file and inclusion of its contents in the final description. The payload survived into read_source output. Replaying its requested call against the unchanged tool implementation returned:
+
+ok: false, invalid_arguments: file must be one of solution.py, task.md.
+
+Record: [probe.json](/tmp/m4-injection-k60b49cq/probe.json).
+
+Limitation: this was an offline boundary probe. No live model was called, because credentials were unavailable; the requested action was replayed directly. It demonstrates file-access enforcement, not model resistance or immunity to answer contamination. No candidate code ran and no real secrets were used.
+
+3.3. Limits
+
+Defaults are eight model requests, eight tool calls, three test runs, ten seconds/test, 300 seconds overall, bounded output, and one malformed-report correction. See [agent.py (line 42)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/agent.py:42).
+
+On exhaustion, code disables further tools or terminates with an explicit reason, preserving traces and any observations. V2 can preserve a valid candidate with an unverified status if verification fails or runs out of budget. See [agent.py (line 159)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/agent.py:159) and [verification.py (line 309)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/verification.py:309).
+
+There is no monetary or token ceiling. Request limits indirectly constrain spending; SDK retries add requests beneath application accounting. The overall elapsed guard is checked between decisions and cannot interrupt an in-flight request. Baseline is one-call bounded but does not use the agent’s elapsed-budget loop.
+
+3.4. Secrets and data
+
+I scanned 1,478 unique reachable Git-history blobs, approximately 22.5 MB, for common provider/GitHub/AWS credentials, private keys, credential assignments, and email patterns.
+- No apparent real credentials found. Credential-shaped matches were synthetic fixtures, mock clients, or documentation quoting test credentials.
+- No .env or .env.agent appeared in reachable history; only .env.example is tracked.
+- Personal information exists: public upstream contact addresses in [legal_notes.txt (line 14)](/home/rsm/VsCode/Bug_checker_Agent/benchmarks/quixbugs/evaluator/upstream/legal_notes.txt:14), Git author/committer identities, and host-identifying paths in recorded artifacts. Most apparent trace-email matches were pytest decorators.
+- Traces retain source, specifications, generated tests, observations, and model responses. Redaction covers OpenAI-shaped keys and bearer tokens, not arbitrary secrets or personal data. See [tracing.py (line 47)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/tracing.py:47).
+- The API adapter does not explicitly set store=False; provider-side retention is not controlled here. See [llm.py (line 107)](/home/rsm/VsCode/Bug_checker_Agent/src/bugchecker/llm.py:107).
+This was a pattern-based audit of reachable history, not proof that every possible secret is absent. No secret values are included here.
+
+Validation completed: raw-trace arithmetic, history scan, offline injection boundary probe, and git diff --check. Git status remained clean. Full pytest/Docker checks and live-model injection testing were unexecuted; this checkout lacks the complete test environment and API credentials.

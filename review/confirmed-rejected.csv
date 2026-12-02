@@ -1,0 +1,34 @@
+ID,Finding,Evidence checked,Status,Reviewer disagreement
+C1,V0 is a reasonable choice among agent variants on this benchmark,M3 Sections 5 9–11; pooled F1 and cost; 240 traces,Confirmed,GPT: reasonable; Opus: reasonable tie-break choice
+C2,V1 performs its continuation controller decision,"V1 trace 20261118T090629Z-QB015-9abf52, investigation-control events",Confirmed,Both agree
+C3,V2 performs its verification and optional revision,"V2 trace 20261118T091900Z-QB017-63e29a; 59 accepted and 1 revised",Confirmed,Both agree
+C4,V2's only revision worsened a correct verdict,Same QB017 trace; candidate no_bug changed to final bug,Confirmed,Both agree
+C5,V1/V2 do not provide a demonstrated quality improvement over V0,M3 Sections 5 9–11; equal or weaker localization and repeated-run results,Confirmed,Both agree; GPT is less emphatic about mechanism value
+C6,The baseline is stronger and cheaper on this frozen sample,M3 baseline: F1 0.984 localization 0.933 USD/task 0.00904,Confirmed,Both agree
+C7,M3 confusion counts and mean cost/steps/latency reproduce from traces,240 traces; comparison.csv; trace_cases.json,Confirmed,Both agree
+C8,Localization is measured against upstream-changed lines,src/bugchecker/metrics.py:363-416; M3 Section 6,Confirmed,Both agree
+C9,Changed diff lines are not necessarily unique causal locations,M3 lines 165–167,Confirmed,Both agree
+C10,A high detection score can come without effective investigation,Baseline F1 0.984 with 0 tools; M3 metrics.py and traces,Confirmed,Both agree
+C11,No external LLM judge grades the agent,src/bugchecker/metrics.py; no judge implementation found,Confirmed,Both agree
+C12,V2 verifier is not a separate human-labeled rubric validation,src/bugchecker/verification.py; M3 no human-labeled verifier comparison reported,Confirmed,Both agree
+C13,Only run_test was called in the primary traces,Raw tool-call counts from M3 traces,Confirmed,Both agree
+C14,read_source is redundant because full numbered source is already in the initial task message,src/bugchecker/prompts/task_v1.md; src/bugchecker/tools.py,Confirmed,Both agree
+C15,"Tool names and argument schemas were not used incorrectly in primary traces",Trace tool/error counts; src/bugchecker/tools.py,Confirmed,Both agree
+C16,Tool failures use structured errors and do not crash the dispatch layer,src/bugchecker/tools.py,Confirmed,Both agree
+C17,One invalid pytest test was corrected and rerun successfully,"QB023 run 20261118T085656Z-QB023-f803cb, sequences 5/8/12",Confirmed,Both agree
+C18,The recurring resource-limit interpretation problem is real,QB024 and QB015 false-positive traces; M3 Section 10,Confirmed,Both agree
+C19,"Wrong tool calls, repeated identical calls, and ignored observations were not found",240 primary traces; tool and trajectory counts,Confirmed,Both agree
+C21,"Model and code responsibilities are mostly separated appropriately","agent.py, tools.py, report.py, sandbox.py, verification.py",Confirmed,Both agree
+C22,Candidate report structure is strictly validated,src/bugchecker/report.py,Confirmed,Both agree
+C23,Docker sandbox limits test execution outside the host,src/bugchecker/sandbox.py; docker/Dockerfile; docs/sandbox.md,Confirmed,Both agree
+C24,V1/V2 mark task/tool data as untrusted,investigation_control.py:16; verification.py prompt text,Confirmed,Both agree
+C25,V0 lacks an equivalent explicit untrusted-input instruction,V0 system prompt; V1/V2 prompt text,Confirmed,Both agree
+C26,A prompt-injection payload reached synthetic model context but disallowed file access was blocked,"Offline injection probe, replayed ToolBox/allow-list call",Confirmed,Both agree on the boundary probe
+C28,"The project has 8 model requests, 8 tool calls, 3 test runs, 10 seconds/test, 300 seconds/run, and bounded report retries",src/bugchecker/agent.py configuration and loop,Confirmed,Both agree
+C29,There is no explicit monetary or token ceiling,Agent config and loop; no dollar/token budget field,Confirmed,Both agree
+C30,Timeout and infrastructure recovery were not demonstrated in primary traces,No timeout or INFRA_ERROR in the primary 240-run sample,Confirmed,Both agree
+C31,No apparent real credentials were found in reachable repository history,Git-history key-pattern and private-key scan,Confirmed,Both agree
+C33,Traces contain provider/personal/host data,Tracing code and generated artefacts; response IDs source tests paths,Confirmed,Both agree
+C34,Provider-side API prompt retention is locally controlled,No explicit local store policy; depends on provider configuration,Rejected,Both agree
+C35,"An offline injection probe caused an injected no_bug report to be accepted",Opus raw output describes this; cited /tmp probe artifact unavailable,Unclear,"Opus reports accepted report; GPT reports only blocked file access"
+C36,"build_report verifies cited-run existence but not consistency between test result and verdict",src/bugchecker/report.py build_report attaches status without checking verdict compatibility,Confirmed,"Opus raises this; independently confirmed in source"
