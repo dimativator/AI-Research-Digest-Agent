@@ -126,7 +126,7 @@ class DebateAgent:
         for role in ROLES:
             if role not in reviews:
                 # No other review, feedback, or history enters either initial call.
-                review = self._review(role, deepcopy(self.state["initial_context"]))
+                review = self._initial_review(role)
                 reviews[role] = review
                 self._event("debate_review", role=role, stage="initial", review=review)
         if "disagreements" not in self.state:
@@ -135,10 +135,45 @@ class DebateAgent:
                 "debate_disagreements", disagreements=self.state["disagreements"]
             )
 
-    def _review(self, role: str, context: dict[str, Any]) -> dict[str, Any]:
+    def _initial_review(self, role: str) -> dict[str, Any]:
+        context = deepcopy(self.state["initial_context"])
+        candidates = context["candidates"]
+        expected = {item["paper_id"] for item in candidates}
+        repair = self.state.get("review_repairs", {}).get(role)
+        if repair is None:
+            response = self._request_review(role, context)
+            seen = self._validate_assessments(response, expected)
+            missing = expected - seen
+            if not missing:
+                return response
+            if len(missing) != 1:
+                raise ValueError("Reviewer must assess every supplied candidate")
+            repair = {"paper_id": missing.pop(), "assessments": response["assessments"]}
+            self.state.setdefault("review_repairs", {})[role] = repair
+        elif repair.get("attempted"):
+            raise ValueError(f"{role} already attempted its missing assessment")
+
+        # Charge the single repair opportunity before inference, including on resume.
+        repair["attempted"] = True
+        pid = repair["paper_id"]
+        self._event("debate_review_repair", role=role, paper_id=pid)
+        context["candidates"] = [item for item in candidates if item["paper_id"] == pid]
+        supplement = self._review(role, context)
+        return {"assessments": repair["assessments"] + supplement["assessments"]}
+
+    def _request_review(self, role: str, context: dict[str, Any]) -> dict[str, Any]:
         context.update(role=role, responsibility=ROLES[role])
-        response = self._call(REVIEW_PROMPT, context, REVIEW_SCHEMA, f"debate_{role}")
+        return self._call(REVIEW_PROMPT, context, REVIEW_SCHEMA, f"debate_{role}")
+
+    def _review(self, role: str, context: dict[str, Any]) -> dict[str, Any]:
+        response = self._request_review(role, context)
         expected = {item["paper_id"] for item in context["candidates"]}
+        if self._validate_assessments(response, expected) != expected:
+            raise ValueError("Reviewer must assess every supplied candidate")
+        return response
+
+    @staticmethod
+    def _validate_assessments(response: dict[str, Any], expected: set[str]) -> set[str]:
         if not isinstance(response, dict) or set(response) != {"assessments"}:
             raise ValueError("Invalid reviewer response fields")
         items = response["assessments"]
@@ -165,9 +200,7 @@ class DebateAgent:
                 or len(item["uncertainty"]) > 2000
             ):
                 raise ValueError("Invalid review uncertainty")
-        if seen != expected:
-            raise ValueError("Reviewer must assess every supplied candidate")
-        return response
+        return seen
 
     def _editor_decision(self) -> dict[str, Any]:
         context = self.agent._build_decision_context()

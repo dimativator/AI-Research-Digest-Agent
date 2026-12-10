@@ -30,7 +30,7 @@ def editor_finish(context):
 
 
 class DebateTests(unittest.TestCase):
-    def agent(self, policy):
+    def agent(self, policy, *, shortlist_size=1, max_llm_calls=-1):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         agent = DigestAgent(
@@ -41,7 +41,13 @@ class DebateTests(unittest.TestCase):
         )
         agent.start(
             profile(),
-            config(variant="debate", x_enabled=False, max_steps=-1, max_llm_calls=-1),
+            config(
+                variant="debate",
+                x_enabled=False,
+                max_steps=-1,
+                shortlist_size=shortlist_size,
+                max_llm_calls=max_llm_calls,
+            ),
         )
         agent._restore_run(agent.run_id)
         with patch(
@@ -77,6 +83,48 @@ class DebateTests(unittest.TestCase):
         calls = len(agent.client.calls)
         agent.run(agent.run_id)
         self.assertEqual(len(agent.client.calls), calls)
+
+    def test_one_missing_assessment_is_repaired_in_place(self):
+        requests = []
+
+        def policy(context):
+            if "role" not in context:
+                return editor_finish(context)
+            response = review(context)
+            if context["role"] == "coverage":
+                requests.append([item["paper_id"] for item in context["candidates"]])
+                if len(requests) == 1:
+                    response["assessments"].pop(0)
+            return response
+
+        agent = self.agent(policy, shortlist_size=3)
+        result = agent.run(agent.run_id)
+        self.assertEqual(result["status"], "completed")
+        original, repair = requests
+        self.assertEqual(repair, original[:1])
+        assessments = agent.state["debate"]["reviews"]["coverage"]["assessments"]
+        self.assertCountEqual([item["paper_id"] for item in assessments], original)
+        calls = len(agent.client.calls)
+        agent.run(agent.run_id)
+        self.assertEqual(len(agent.client.calls), calls)
+
+    def test_failed_repair_is_not_repeated_on_resume(self):
+        agent = self.agent(lambda context: {"assessments": []})
+        controller = DebateAgent(agent)
+        with self.assertRaisesRegex(ValueError, "every supplied candidate"):
+            controller._initial_reviews()
+        calls = len(agent.client.calls)
+        agent._restore_run(agent.run_id)
+        with self.assertRaisesRegex(ValueError, "already attempted"):
+            DebateAgent(agent)._initial_reviews()
+        self.assertEqual(len(agent.client.calls), calls)
+
+    def test_missing_assessment_respects_call_budget(self):
+        # One screening call and one incomplete precision review exhaust the budget.
+        agent = self.agent(lambda context: {"assessments": []}, max_llm_calls=2)
+        result = agent.run(agent.run_id)
+        self.assertEqual(result["status"], "budget_exhausted")
+        self.assertEqual(len(agent.client.calls), 2)
 
     def test_editor_tool_result_then_finish(self):
         def policy(context):
