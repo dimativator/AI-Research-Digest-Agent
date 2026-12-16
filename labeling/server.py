@@ -5,7 +5,7 @@ import hashlib
 import json
 import sqlite3
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -131,4 +131,4 @@ def main():
 
     print(f"Label papers at http://127.0.0.1:{args.port}", flush=True)
     print(f"Labels saved to {args.db.resolve()}", flush=True)
-    HTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()

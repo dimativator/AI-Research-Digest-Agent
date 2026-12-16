@@ -1,0 +1,330 @@
+{
+  "run_id": "dd2621c30437483f910f2e2dc74a481e",
+  "status": "completed",
+  "user_id": "dmitrii",
+  "profile_fingerprint": "a2480e0075ad9cdf236d40e30f74f9bfd87a08dd948530b42e6b57e4a123bfc0",
+  "pipeline_version": "react-v2",
+  "categories": [
+    "cs.LG",
+    "cs.CL",
+    "stat.ML",
+    "cs.AI",
+    "cs.IR"
+  ],
+  "date_from": "2026-12-07",
+  "date_to": "2026-12-13",
+  "papers": [
+    {
+      "paper_id": "2612.11315",
+      "summary": "HaFT analyzes post-training weight updates and parameterizes them with a low-rank matrix after a transformation using pretrained weights. The authors report lower peak GPU memory than full fine-tuning, but the largest throughput gains use a full-fine-tuning baseline requiring CPU optimizer offloading.",
+      "relevance": "Directly addresses update spectra, low numerical rank, LoRA alternatives, and the memory–quality tradeoff in LLM fine-tuning.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "the parameter updates are of high rank and that Hadamard division between parameter update and elementwise power of pre-trained parameters possesses power-law decayed spectra"
+        },
+        {
+          "source": "inspection",
+          "quote": "HaFT reduces the peak GPU memory usage by 67.13 % 67.13\\% – 79.95 % 79.95\\% relative to full fine-tuning across the six LLMs."
+        },
+        {
+          "source": "inspection",
+          "quote": "full fine-tuning without CPU optimizer offloading exceeds the available GPU memory and therefore with offloading, we store optimizer states in the CPU memory to obtain runnable full fine-tuning, while HaFT runs without offloading."
+        }
+      ],
+      "title": "Post-training LLMs could have parameter updates with power-law decayed spectra under Hadamard division",
+      "url": "https://arxiv.org/abs/2612.11315v2",
+      "version": 2,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.10249",
+      "summary": "HERA uses Kronecker-structured bases and entropy-based regularization of spectral coefficients to promote higher-effective-rank fine-tuning updates. The inspected results report competitive reasoning accuracy with fewer trainable parameters than many PEFT baselines.",
+      "relevance": "Closely matches the interests in effective rank, spectral regularization, and LoRA-like parameterizations.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "we introduce the entropy-based regularization term ℒ rank = ∑ j = 1 m p j ​ log ⁡ p j"
+        },
+        {
+          "source": "inspection",
+          "quote": "HERA with only 5.78M and 6.50M trainable parameters outperforms substantially larger LoRA variants on Gemma-7B and LLaMA-3-8B, respectively."
+        }
+      ],
+      "title": "HERA: High Effective Rank Adaptation via Kronecker-Structured Bases for Parameter-Efficient Fine-Tuning",
+      "url": "https://arxiv.org/abs/2612.10249v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.16710",
+      "summary": "Marc compresses optimizer state while retaining dense momentum. In the inspected Pythia-1B comparison it reduces peak allocated memory from 17.10 to 13.34 GiB and nearly matches AdamW validation perplexity; at 550M, its validation perplexity is worse than Muon’s despite higher throughput.",
+      "relevance": "Direct evidence for optimizer-state, training-memory, throughput, and model-quality tradeoffs.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "Marc uses 4.009 4.009 B/param of optimizer state versus 8.000 8.000 for fused AdamW, reducing peak allocated memory from 17.10 17.10 to 13.34 13.34 GiB"
+        },
+        {
+          "source": "inspection",
+          "quote": "Marc reaches 21.06 21.06 validation PPL ( 20.42 20.42 test PPL) versus 20.74 20.74 ( 20.11 20.11 ) for AdamW and 19.36 19.36 ( 18.78 18.78 ) for Muon"
+        }
+      ],
+      "title": "Marc: Compressing Residuals While Preserving Weighted Residual Energy",
+      "url": "https://arxiv.org/abs/2612.16710v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.20176",
+      "summary": "LIFT applies spectral redistribution and bounded radial compensation after a base optimizer step. With matched Muon learning rates and training budgets, the inspected six C4 pretraining comparisons report lower training and validation loss.",
+      "relevance": "Directly concerns spectral intervention during LLM pretraining and optimization with Muon.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "LIFT couples a cubic transformation of relative spectral energy with a budget for radial compensation."
+        },
+        {
+          "source": "inspection",
+          "quote": "Muon and LIFT use the same learning rates and training budgets for each model."
+        },
+        {
+          "source": "inspection",
+          "quote": "With Muon as the common base optimizer, LIFT lowers training and validation loss in every configuration."
+        }
+      ],
+      "title": "Shaping Gradient Feedback through Parameter Interventions for Language Model Pretraining",
+      "url": "https://arxiv.org/abs/2612.20176v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.12167",
+      "summary": "Bicameral generates projection matrices on demand from compressed latent codes. Its 2B-effective-parameter runs compare quality at 10B and 40B tokens with an uncompressed model, while reporting training memory and throughput tradeoffs.",
+      "relevance": "A close match to memory-efficient LLM pretraining and preserving quality with compressed weight storage.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "Bicameral matches the uncompressed baseline on perplexity and zero-shot benchmarks at both horizons while reducing stored parameters by 50% and training memory usage by up to 48%."
+        },
+        {
+          "source": "inspection",
+          "quote": "10B, 2 H200s STD 2B 41.2k 53.5% 53.5% – Bicameral 2 × 2\\times 40.7k 52.9% 53.1% 0.27%"
+        }
+      ],
+      "title": "Bicameral: Memory-Efficient Transformer via Latent Tensor Rematerialization",
+      "url": "https://arxiv.org/abs/2612.12167v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.18087",
+      "summary": "A controlled study finds no gain from its searched nonuniform LoRA rank allocation over uniform rank. Its held-out, five-seed comparisons and matched controls make the negative result useful, although rank and update scale are not fully separated.",
+      "relevance": "Directly informs LoRA rank-allocation decisions and evaluation design.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "Uniform rank is 0.28 points above the searched allocation on the decoders, which is not significant after correction for 11 tests."
+        },
+        {
+          "source": "inspection",
+          "quote": "The controls isolate the rank vector, but that vector also sets the update scale of each layer. No arm separates the two"
+        }
+      ],
+      "title": "LoRA Rank Allocation from a Searched Mixture of Three Layer Signals Gives No Gain over Uniform Rank: A Controlled Study",
+      "url": "https://arxiv.org/abs/2612.18087v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.13581",
+      "summary": "For a low-rank matrix-sensing target in two-layer linear networks, the authors prove recovery with label-noise SGD where deterministic full-batch gradient descent fails under the studied setup.",
+      "relevance": "Connects label noise, implicit regularization, and low-rank recovery, while remaining a simplified setting rather than an LLM result.",
+      "evidence": [
+        {
+          "source": "abstract",
+          "quote": "For a low rank target, we prove that deterministic gradient descent does not recover the true matrix, while SGD with label noise achieves recovery to arbitrarily small error."
+        }
+      ],
+      "title": "Label noise improves implicit regularization in linear networks for matrix sensing",
+      "url": "https://arxiv.org/abs/2612.13581v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.12284",
+      "summary": "The paper derives an output-space account of Muon and an anisotropic-input optimizer, YHO. Its practical approximation, Fast YHO, is evaluated in matched LLM training comparisons; the retrieved evidence supports training-loss claims, not a validation-loss conclusion.",
+      "relevance": "Addresses matrix-optimizer geometry and Muon at language-model scale.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "Lifting the isotropic-input assumption leads to a Sylvester equation whose unique solution defines a new optimizer family, YHO, unifying normalized SGD and exact Muon as its isotropic endpoints."
+        },
+        {
+          "source": "inspection",
+          "quote": "Our practical approximation, Fast YHO, lowers tail training loss at seven matched 1.34B checkpoints."
+        },
+        {
+          "source": "inspection",
+          "quote": "Fast YHO completes 40,000 updates at 45.11 hours."
+        }
+      ],
+      "title": "The Nature of Optimization in Deep Learning",
+      "url": "https://arxiv.org/abs/2612.12284v5",
+      "version": 5,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.16907",
+      "summary": "MatScout separates scientific-literature retrieval and ranking from extraction, validation, and repair. Its independently judged ranking benchmark is small and uses a random-ranking baseline; it also shows that strong retrieval need not yield accurate extraction.",
+      "relevance": "Provides directly transferable evaluation structure for an evidence-grounded research-digest agent.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "Query construction and ranking are deterministic and do not use an LLM."
+        },
+        {
+          "source": "inspection",
+          "quote": "Search-Agent ranking is evaluated independently using a manually judged set of four X2DB-selected materials"
+        },
+        {
+          "source": "inspection",
+          "quote": "Despite these retrieval scores, Search + Repair achieves only 23.5% numerical accuracy."
+        }
+      ],
+      "title": "MatScout: Evidence-Grounded Materials Property Extraction from Scientific Literature",
+      "url": "https://arxiv.org/abs/2612.16907v2",
+      "version": 2,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    },
+    {
+      "paper_id": "2612.20186",
+      "summary": "Position-Aware Preconditioning adjusts the turning component of AdamW or Muon updates using RoPE sensitivity. On the reported LLaMA-style pretraining runs, it reaches baseline training loss in fewer updates with measured per-step overhead and no measured increase in peak allocated memory.",
+      "relevance": "Although RoPE-specific, it directly tests an optimizer modification and its efficiency costs during language-model pretraining.",
+      "evidence": [
+        {
+          "source": "inspection",
+          "quote": "Across the two model sizes and AdamW/Muon, PA reaches the corresponding baseline training-loss level with approximately 13 % 13\\% – 27 % 27\\% fewer optimizer updates."
+        },
+        {
+          "source": "inspection",
+          "quote": "Its runtime overhead is approximately 0.8 % 0.8\\% – 6.1 % 6.1\\% , with no measurable increase in peak allocated GPU memory."
+        }
+      ],
+      "title": "One Learning Rate, Many Positional Steps: Position-Aware RoPE Preconditioning",
+      "url": "https://arxiv.org/abs/2612.20186v1",
+      "version": 1,
+      "code": {
+        "status": "not_checked"
+      },
+      "attention": {
+        "status": "not_checked",
+        "level": "unknown"
+      },
+      "featured_on_x": false
+    }
+  ],
+  "x_feature": null,
+  "limitations": [
+    "Evidence is from the supplied abstracts and retrieved HTML passages, not independent replication.",
+    "The two Marc candidates overlap substantially; only 2612.16710 is selected.",
+    "HERA’s retrieved passages do not establish measured training-memory or runtime savings or a numerical effective-rank improvement.",
+    "Fast YHO’s retrieved comparison establishes training-loss results, not validation-quality gains.",
+    "MatScout’s retrieval evaluation covers 12 materials-property queries, so transfer to a general research digest is untested.",
+    "X attention was disabled; no attention or popularity inference was used.",
+    "inspect:2612.11315: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.20176: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.16710: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.10249: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.16907: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.12167: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.12284: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.16596: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.18087: only question-relevant HTML passages were inspected, not the whole paper.",
+    "inspect:2612.20186: only question-relevant HTML passages were inspected, not the whole paper."
+  ],
+  "stats": {
+    "fetched_count": 2847,
+    "candidate_count": 2847,
+    "llm_calls": 21,
+    "steps": 16,
+    "inspections": 11,
+    "expansions": 2,
+    "screened": 47,
+    "usage": {
+      "recorded_calls": 21,
+      "llm_latency_seconds": 434.48215758497827,
+      "input_tokens": 993417,
+      "output_tokens": 13867,
+      "estimated_api_cost_usd": null,
+      "calls_without_usage": 0,
+      "cost_note": "API-equivalent estimate using standard GPT-5.6-Luna rates checked 2026-11-17: $0.20/M input, $1.20/M output; above 272K input, $0.40/M and $1.80/M. Assumes all input is uncached; excludes cache writes and external tools. Not actual Codex subscription billing. Unknown usage/model yields null cost.",
+      "price_source": "https://developers.openai.com/api/docs/models/gpt-5.6-luna"
+    },
+    "tool_calls": 13,
+    "tool_latency_seconds": 60.043524166801944
+  }
+}

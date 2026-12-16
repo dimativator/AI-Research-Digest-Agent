@@ -1,0 +1,348 @@
+% Build with: latexmk -xelatex defense.tex
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage{booktabs,tikz}
+\graphicspath{{figures/}{defense/figures/}}
+\title{Research Digest AI Agent}
+% \subtitle{Which seven arXiv papers should one researcher read this week?}
+\author[Development Ecosystem]{Dmitrii Andriianov, Roman Mishura}
+\institute[Constructor University]{Development Ecosystem\\Constructor University}
+\date[Project defense]{Project defense, December 2026}
+% \titlegraphic{\begin{minipage}{.86\linewidth}\centering\small Our reader studies LLM optimization, memory-efficient training and low-rank methods. Each digest entry links to the paper, summarizes its findings and explains why it fits the reader's interests.\end{minipage}}
+\colorlet{agentblue}{beamer@blendedblue}
+\colorlet{baselinegray}{black!60}
+\newcommand{\panel}[1]{\begin{beamercolorbox}[rounded=true,sep=2mm,wd=\linewidth]{block body}#1\end{beamercolorbox}}
+\newcommand{\step}[2]{\par{\usebeamercolor[fg]{structure}\bfseries #1}\quad #2\par\medskip}
+\newcommand{\barrow}[3]{#1 & \tikz[baseline=-.5ex]{\fill[agentblue!12] (0,0) rectangle (4.2,.22);\fill[#3] (0,0) rectangle ({4.2*#2},.22);} & #2\\[2.2mm]}
+\usetikzlibrary{arrows.meta}
+\tikzset{
+  stage/.style={draw=black!35,fill=black!3,rounded corners=2pt,align=center,
+    font=\small,minimum height=11mm,inner xsep=5pt},
+  role/.style={stage,draw=agentblue,fill=agentblue!9,text=agentblue!85!black},
+  output/.style={stage,draw=agentblue,fill=agentblue,text=white},
+  flow/.style={-{Stealth[length=2mm]},thick,draw=black!65},
+  tag/.style={font=\footnotesize,fill=white,inner sep=2pt}
+}
+\begin{document}
+\section{Research question}
+\begin{frame}
+\titlepage
+\end{frame}
+\begin{frame}{The digest task}
+\centering
+\begin{tikzpicture}[ink/.style={draw=agentblue,thick,line join=round,line cap=round},
+  caption/.style={font=\small,align=center},heading/.style={font=\bfseries,color=agentblue}]
+% A reader's request supplies the profile, period, and digest size.
+\node[caption,ink,fill=agentblue!5,rounded corners=3pt,inner xsep=8pt,
+  inner ysep=6pt,anchor=south] at (-4.95,.85)
+  {I study Superintelligence\\and AGI.\\[2pt]Pick 10 papers from last week.};
+\filldraw[ink,fill=agentblue!5] (-5.85,.85)--(-5.65,.53)--(-5.42,.85);
+\draw[agentblue!5,line width=2pt] (-5.82,.85)--(-5.45,.85);
+\begin{scope}[shift={(-5.65,-.36)}]
+  \draw[ink,fill=agentblue!12] (0,.43) circle (.28);
+  \draw[ink,fill=agentblue!12] (-.55,-.49) .. controls (-.55,.16) and (.55,.16) .. (.55,-.49) -- cycle;
+\end{scope}
+\node[heading] at (-5.65,-1.25) {Reader};
+\draw[flow] (-4.8,-.25)--(-1.28,-.25);
+\node[caption] at (0,1.9) {All arXiv papers posted\\during the requested period};
+\draw[flow] (0,1.37)--(0,.82);
+\begin{scope}[shift={(0,-.25)}]
+  \draw[ink] (0,.49)--(0,.77);
+  \fill[agentblue] (0,.81) circle (.08);
+  \draw[ink,fill=agentblue!14,rounded corners=5pt] (-.8,-.51) rectangle (.8,.51);
+  \foreach \x in {-.32,.32} {\fill[agentblue] (\x,.12) circle (.085);}
+  \draw[ink] (-.24,-.17) .. controls (-.14,-.33) and (.14,-.33) .. (.24,-.17);
+\end{scope}
+\node[heading] at (0,-1.25) {Digest agent};
+\node[caption] at (0,-1.92) {Selects papers that match\\the reader's interests};
+\draw[flow] (1.1,-.25)--(2.85,-.25);
+% Each sheet represents one entry.
+\foreach \offset in {.18,.09,0}{
+  \draw[ink,fill=white,rounded corners=2pt,shift={(\offset,\offset)}]
+    (3.03,-1.3) rectangle (6.63,1.13);
+}
+\node[anchor=west,heading] at (3.2,.75) {Paper title};
+\node[anchor=west,font=\small,text=agentblue] at (3.2,.24) {arXiv link};
+\draw[black!20] (3.31,-.08)--(6.34,-.08);
+\node[anchor=west,font=\small,align=left] at (3.2,-.69) {Summary in\\2--3 sentences};
+\node[heading] at (4.85,-1.83) {10-paper digest};
+\end{tikzpicture}
+\end{frame}
+
+\section{Datasets}
+\begin{frame}{Two datasets for one reader's research interests}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\linewidth}
+\begin{block}{dev-100: 100 papers for development}
+12 papers liked on AlphaXiv\\[2pt]
++ 88 cached arXiv papers sampled across ten topic groups
+\end{block}
+% Dmitrii rated all 100 papers. We used those ratings to check how many interesting papers reached the shortlist.
+\end{column}
+\begin{column}{.48\linewidth}
+\begin{block}{repeat-1000: 1,000 papers for repeat runs}
+122 distinct picks from seven weeks of digests, rated blind\\[2pt]
++ 878 papers drawn at random from the remaining weekly corpus
+\end{block}
+% The 878 extra papers received an assumed score of zero. Each method picked ten papers from the same 1,000 in ten runs.
+\end{column}
+\end{columns}
+\vspace{3mm}
+\panel{Weekly evaluation: each system selected seven papers from each week's arXiv submissions. The 122 distinct picks from the seven M3 weeks became the reader-rated part of repeat-1000.}
+\end{frame}
+
+\section{Agent design}
+\begin{frame}{M2 · ReAct chooses when to search and when to stop}
+\centering
+\begin{tikzpicture}[tool/.style={stage,minimum width=2.72cm,minimum height=1.28cm,inner xsep=1pt,font=\footnotesize}]
+\node[stage] (rank) at (0,0) {BM25 ranking\\{\footnotesize profile + abstracts}};
+\node[stage] (screen) at (3.15,0) {Screen abstracts\\{\footnotesize in batches}};
+\node[role,minimum width=2.8cm] (agent) at (6.6,0) {ReAct agent\\{\footnotesize choose the next action}};
+\node[output] (end) at (11,0) {Digest};
+\draw[flow] (rank)--(screen);
+\draw[flow] (screen)--(agent);
+\draw[flow] (agent)--node[tag,above]{finish}(end);
+\node[tool] (search) at (0,-2.95) {\texttt{search\_candidates}\\BM25 matches for\\a new query};
+\node[tool] (expand) at (2.92,-2.95) {\texttt{expand\_shortlist}\\Next papers in the\\original ranking};
+\node[tool] (inspect) at (5.84,-2.95) {\texttt{inspect\_paper}\\Source passages for\\a specific question};
+\node[tool] (code) at (8.76,-2.95) {\texttt{find\_code}\\Repository links\\and their sources};
+\node[tool,dashed] (social) at (11.68,-2.95) {\texttt{analyze\_twitter}\\X attention metrics\\(off)};
+\foreach \toolname/\offset in {search/-11,expand/-5.5,inspect/0,code/5.5,social/11}{
+  \draw[flow] (\toolname.north) -- ([xshift=\offset mm]agent.south);
+}
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Why change the original ReAct agent?}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\linewidth}
+\begin{block}{The shortlist missed relevant papers}
+On dev-100, five of the 15 papers the reader rated interesting fell outside the BM25 top 30.
+\end{block}
+\smallskip
+We added E5 reranking, a topic overview and search by similar paper to bring more candidates into view.
+\end{column}
+\begin{column}{.48\linewidth}
+\begin{block}{ReAct rarely looked beyond its picks}
+Across three top-10 runs, all five tool calls inspected papers already on the list. None searched for alternatives.
+\end{block}
+\smallskip
+We added one check at the first valid draft so the agent could look for a better pick before stopping.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{M3 · Exploration widens the search and checks the draft}
+\centering
+\begin{tikzpicture}
+\node[stage] (rank) at (0,0) {BM25\\top 200};
+\node[role] (e5) at (2.65,0) {E5 reranks\\screen top 30};
+\node[role] (agent) at (5.9,0) {ReAct agent};
+\node[role] (check) at (11.25,0) {Draft checker};
+\node[stage,font=\footnotesize] (base) at (-.2,-2.35) {M2 tools\\\ttfamily search\_candidates\\\ttfamily expand\_shortlist\\\ttfamily inspect\_paper\\\ttfamily find\_code};
+\node[stage,font=\footnotesize] (overview) at (3.77,-2.35) {New tool\\\texttt{get\_candidate\_overview}\\Check topic coverage};
+\node[stage,font=\footnotesize] (similar) at (8.18,-2.35) {New tool\\\texttt{search\_similar}\\Find similar unseen papers};
+\node[output] (out) at (11.25,-2.35) {Digest};
+\draw[flow] (rank)--(e5); \draw[flow] (e5)--(agent);
+\draw[flow] (agent)--node[tag,above]{first draft}(check);
+\draw[flow] (check.north)--++(0,.65)-| node[pos=.25,tag,above]{revise or retrieve once}(agent.north);
+\draw[flow] (base.north)--([xshift=-7mm]agent.south);
+\draw[flow] (overview.north)--(agent.south);
+\draw[flow] (similar.north)--([xshift=7mm]agent.south);
+\draw[flow] (check)--node[tag,right]{accept}(out);
+\end{tikzpicture}
+\par\medskip
+\small On dev-100, E5 raised the number of reader-rated interesting papers in the top 30 from 10 to 12 of 15. After checker feedback, the next valid draft is final.
+\end{frame}
+
+\begin{frame}{Did Exploration improve on ReAct?}
+Both agents used GPT-6 Sol and the same reader profile.
+\medskip
+\begin{center}\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Dataset & Selections & ReAct & Exploration \\
+\midrule
+dev-100 & Top 10, 3 runs & $0.867\pm0.058$ & $0.783\pm0.029$ \\
+Seven weekly corpora & Top 7, 1 run per week & $0.551\pm0.209$ & $0.571\pm0.149$ \\
+repeat-1000 & Top 10, 10 runs & $0.810\pm0.032$ & $0.820\pm0.054$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\footnotesize Mean relevance $\pm$ sample SD across runs on each fixed corpus, or across weeks for the weekly digests.}\par
+\medskip
+\panel{Across the seven weeks, Exploration gained one reader-rating point in 49 picks. It won three weeks, tied two and lost two. Mean time per digest rose from 355 to 385 seconds.}
+\end{frame}
+
+% \begin{frame}{Which tools did the agents actually use?}
+% Seven weekly digests per agent, GPT-6 Sol. Counts come from recorded tool results. The draft check is a separate model call.
+% \begin{center}\small
+% \begin{tabular}{@{}lrr@{}}
+% \toprule Tool calls across seven weeks & ReAct & Exploration \\ \midrule
+% Inspect a paper & 70 & 69 \\
+% Search candidates by query & 24 & 29 \\
+% Get candidate overview & --- & 7 \\
+% Search for similar papers & --- & 0 \\\midrule
+% Total & 94 & 105 \\
+% Mean calls per digest & 13.43 & 15.00 \\
+% \bottomrule
+% \end{tabular}
+% \end{center}
+% \small Exploration made five more keyword searches and seven overview calls. Both agents used paper inspection most often.
+% \end{frame}
+
+\begin{frame}{What did the draft checker change on repeat-1000?}
+\begin{itemize}
+\setlength{\itemsep}{2.5mm}
+\item {\usebeamercolor[fg]{structure}\bfseries 0 of 10 drafts accepted}
+\item {\usebeamercolor[fg]{structure}\bfseries 1.56 of 10 papers replaced after draft checker feedback}
+\item {\usebeamercolor[fg]{structure}\bfseries $+0.017$ mean relevance@10}
+\end{itemize}\bigskip
+\panel{The checker consistently changed the reading list, mostly trading one plausible recommendation for another.}
+\end{frame}
+
+\begin{frame}{M3 · Independent reviews feed an editor-controlled loop}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  card/.style={stage,font=\footnotesize,inner xsep=4pt,minimum height=1.30cm}]
+\node[font=\small,align=center] at (2.05,1.10) {Same 30 screened E5 candidates};
+\node[role,minimum width=4.5cm] (p) at (2.05,.10)
+  {Precision reviewer\\{\footnotesize Flag weak fits and profile conflicts}};
+\node[role,minimum width=4.5cm] (c) at (2.05,-1.25)
+  {Coverage reviewer\\{\footnotesize Identify valuable but easy-to-miss papers}};
+\node[role,minimum height=1.45cm] (ed) at (7.4,-.55)
+  {Editor agent loop\\{\footnotesize Weigh reviews and evidence}\\{\footnotesize Choose the next action}};
+\node[output] (out) at (11.85,-.55) {Weekly digest\\{\footnotesize select N papers}};
+\draw[flow] (p.east) -- ([yshift=3mm]ed.west);
+\draw[flow] (c.east) -- ([yshift=-3mm]ed.west);
+\draw[flow] (ed.east) -- node[tag,above]{finish} (out.west);
+\node[font=\footnotesize,align=center] at (2.05,-2.24)
+  {Independent verdict per paper:\\include, exclude or uncertain, with a reason.};
+% The shared action tray returns an observation to the editor on each iteration.
+\draw[rounded corners=3pt,draw=agentblue!55,fill=agentblue!3] (-.45,-5.00) rectangle (13.45,-2.97);
+\node[card] at (1.24,-3.91) {M2 tools\\\ttfamily search\_candidates\\\ttfamily expand\_shortlist\\\ttfamily inspect\_paper\\\ttfamily find\_code};
+\node[card] at (5.03,-3.91) {Topic overview\\\ttfamily get\_candidate\_overview};
+\node[card] at (8.48,-3.91) {Similar papers\\\ttfamily search\_similar};
+\node[card] at (11.65,-3.91) {\texttt{ask\_reviewer}\\One paper per request\\Once per reviewer};
+\draw[flow] ([xshift=-6mm]ed.south) -- node[tag,left]{call} (6.8,-3.00);
+\draw[flow] (8.0,-3.00) -- node[tag,right]{evidence or revised review} ([xshift=6mm]ed.south);
+\end{tikzpicture}
+\end{frame}
+
+% \section{Experiments}
+% \begin{frame}{M2 · Did the loop help on the first 20 papers?}
+% The reader labeled 9 papers relevant and 11 irrelevant. For each paper, we compared a single request using the abstract with the full ReAct loop. Full-text inspection was unavailable in this test.
+% \medskip
+% \begin{center}\begin{tabular}{lrrrr}
+% \toprule Method & Correct & Precision & Recall & Time per paper\\\midrule
+% Single request & 15/20 & 64.3\% & 100\% & 5.57 s\\
+% ReAct & 16/20 & 72.7\% & 88.9\% & 28.38 s\\\bottomrule
+% \end{tabular}\end{center}
+% \medskip
+% \panel{ReAct cut false positives from five to three but missed one relevant paper. In M3 we evaluated the whole weekly reading list, where papers compete for seven slots.}
+% \end{frame}
+
+\begin{frame}{Blind evaluation of weekly digests}
+\step{Setup}{Seven weeks from 28 September to 15 November 2026, 21,006 papers and one reader profile. Three GPT-6 Sol agents and two retrieval baselines each selected seven papers per week. We disabled X.}
+\step{Blind ratings}{We pooled the selections, removed duplicates and shuffled the 122 papers. The reader could see neither the system identity nor its ranking or rationale.}
+\panel{The reader assigned each paper a score $r_i$: 0 for uninteresting, 0.5 for potentially interesting and 1 for interesting. For a weekly digest of seven papers,
+\[
+\mathrm{relevance@7}=\tfrac{1}{7}\sum_{i=1}^{7}r_i .
+\]}
+\end{frame}
+
+\begin{frame}{Debate had the highest mean on the seven weeks}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.56\linewidth}
+{\small Mean relevance@7 on a scale from 0 to 1}\par\medskip
+\small\begin{tabular}{@{}l@{\quad}l@{\quad}r@{}}
+\barrow{BM25}{0.490}{baselinegray}\barrow{E5}{0.469}{baselinegray}
+\barrow{ReAct}{0.551}{agentblue}\barrow{Exploration}{0.571}{agentblue}\barrow{Debate}{0.602}{agentblue}
+\end{tabular}
+\end{column}
+\begin{column}{.40\linewidth}
+\step{8 of 49}{Debate made eight selections that the reader rated 0. Exploration made ten and ReAct made twelve.}
+\step{Debate vs. ReAct}{Three weekly wins, three losses and one tie. The mean difference was $+0.051$, with a paired 95\% bootstrap interval of $[-0.041,\,0.153]$.}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Do the reviewers improve selection?}
+% Both editors received the same profile, ranked top 30, initial screening results and tools. Only one received reviewer feedback. We ran each editor once per week on GPT-6 Sol.
+\medskip
+\begin{center}\small\begin{tabular}{lrrr}
+\toprule Mean relevance@7 & Editor alone & With reviewers & Difference\\\midrule
+7 original M3 weeks & 0.592 & 0.612 & $+0.020$\\
+4 fresh weeks, 16 Nov–13 Dec & 0.554 & 0.536 & $-0.018$\\\midrule
+All 11 weeks & 0.578 & 0.584 & $+0.006$\\\bottomrule
+\end{tabular}\end{center}
+\small Editor alone: the Debate editor starts with the user profile and the 30 papers ranked highest by E5. It can inspect papers and search for more candidates before choosing seven for the digest without reviewer feedback.
+\medskip
+% \panel{On the fresh weeks the editors shared 18 of 28 picks. The reader rated all 38 distinct papers blind. Across all 11 weeks the reviewers added half a point: 45 versus 44.5 out of 77.}
+\end{frame}
+
+% \begin{frame}{What changed after the first draft or review?}
+% \step{Exploration}{Across dev-100, the weekly digests and repeat-1000, all 19 recorded verdicts requested revision. One check was interrupted. Each request changed the final selection (33 replacements, 1.74 per request). On the seven weeks, 13 replacements lowered the total reader score from 30 to 28 out of 49.}
+% \step{Debate}{On the original weeks, the reviewers disagreed on 36 of 210 candidates. The editor selected none of those 36. Reviewer feedback added 71.5 seconds per digest on average.}
+% \panel{In one repeated run, a reviewer returned 29 of 30 assessments. A manual restart brought total time to 642.5 seconds. M5 adds one targeted request for the missing paper ID within the original call budget.}
+% \end{frame}
+
+% \begin{frame}{How much does it cost to select ten papers?}
+% \begin{columns}[c,onlytextwidth]
+% \begin{column}{.59\linewidth}
+% \small\begin{tabular}{@{}lrr@{}}\toprule Method & relevance@10 & USD/digest\\\midrule
+% BM25 & 0.600 & 0.00\\
+% Single request & 0.785 & 0.19\\
+% Batch filter & 0.760 & 0.54\\
+% ReAct & 0.810 & 2.31\\
+% Exploration & 0.820 & 2.64\\
+% Debate & 0.755 & 2.85\\\bottomrule\end{tabular}
+% \end{column}
+% \begin{column}{.39\linewidth}
+% \step{repeat-1000}{Ten runs on one fixed corpus. The reader rated 122 papers. The benchmark assigned zero to the other 878.}
+% \small All LLM methods here used GPT-6 Sol. The tool-free baselines saw each title and the first 64 tokens of its abstract.
+% \end{column}
+% \end{columns}\medskip
+% \panel{Exploration gained 0.035 over a single request at about 14 times the cost. Estimates use recorded token counts at uncached rates.}
+% \end{frame}
+
+\begin{frame}{The bitter lesson}
+\centering
+\includegraphics[width=.95\linewidth]{repeat-1000-cost.pdf}
+\par\smallskip
+{\footnotesize Repeat-1000: ten runs per method, ten picks per digest. Bars show $\pm1$ sample SD.\\
+Cost uses recorded input and output tokens. The axis is logarithmic above \$0.01.}
+\end{frame}
+\begin{frame}{The bitter lesson}
+\centering
+\includegraphics[width=.95\linewidth]{repeat-1000-speed.pdf}
+\par\smallskip
+{\footnotesize Repeat-1000: ten runs per method, ten picks per digest. Bars show $\pm1$ sample SD.\\
+Speed is the inverse of mean time per digest. BM25 timing covers local ranking only.}
+\end{frame}
+% \begin{frame}{Did the draft check improve the reader's score?}
+% For each recorded revision request, we scored the first valid draft and the delivered digest using the same paper ratings.
+% \begin{center}\small
+% \begin{tabular}{@{}lrrrr@{}}
+% \toprule Dataset & Paired runs & Draft & Final & Mean change \\ \midrule
+% dev-100, relevance@10 & 3 & 0.800 & 0.783 & $-0.017$ \\
+% Weekly digests, relevance@7 & 7 & 0.612 & 0.571 & $-0.041$ \\
+% repeat-1000, relevance@10 & 9 & 0.817 & 0.833 & $+0.017$ \\ \bottomrule
+% \end{tabular}
+% \end{center}
+% \small The interrupted tenth repeat had no feedback and kept its draft. On the weekly task, one draft-only paper received a follow-up rating after discussion.
+% \end{frame}
+\begin{frame}[c]
+\centering
+{\usebeamercolor[fg]{structure}\LARGE We're ready to answer your questions.\par}
+\end{frame}
+\end{document}
+
+
+\section{Conclusions}
+\begin{frame}{Which agent should we use?}
+\step{Weekly pilot}{Debate led the original weekly comparison. With retrieval held fixed, reviewers added just half a point over 11 weeks. For this reader, the extra review step showed little consistent benefit.}
+\step{Cost-sensitive use}{A single Sol request is a practical baseline on repeat-1000. Exploration offers a modest gain when a budget of about \$2.64 per digest is acceptable.}
+\step{Open questions}{Reader ratings measure interest in the selected papers. Summary accuracy needs a separate check of claims against source passages. Applying these findings to other readers requires testing more profiles.}
+\end{frame}
+\appendix
